@@ -382,7 +382,7 @@ pub struct OverlayApp {
 impl OverlayApp {
     fn new(hwnd: HWND, hinstance: HINSTANCE, shared: Arc<Mutex<SharedState>>) -> Self {
         let mut rng = rand::thread_rng();
-        let (start_x, start_y, poll_ms, rustarch_path, arch_en, random_on_open, sticky) = {
+        let (start_x, start_y, poll_ms, rustarch_path, arch_en, random_on_open, sticky, is_light) = {
             let mut st = shared.lock().unwrap();
             st.main_hwnd = hwnd.0 as isize;
             if st.settings.random_skin_on_open {
@@ -399,6 +399,7 @@ impl OverlayApp {
                 st.settings.archive_watch_enabled,
                 st.settings.random_skin_on_open,
                 st.settings.sticky_note.clone(),
+                st.settings.theme == "light",
             )
         };
         let _ = random_on_open;
@@ -459,6 +460,7 @@ impl OverlayApp {
             menu_windows: Vec::new(),
         };
 
+        app.bubble.light_theme = is_light;
         app.clamp_position();
         app.add_tray_icon();
         app.sync_hotkeys();
@@ -1518,7 +1520,7 @@ impl OverlayApp {
     }
 
     fn sync_from_settings(&mut self) {
-        let (poll_ms, sticky, dock_active, arch_en, rustarch_path) = {
+        let (poll_ms, sticky, dock_active, arch_en, rustarch_path, is_light) = {
             let st = self.shared.lock().unwrap();
             (
                 st.settings.resource_poll_ms,
@@ -1526,6 +1528,7 @@ impl OverlayApp {
                 st.settings.dock_to_active_window,
                 st.settings.archive_watch_enabled,
                 st.settings.rustarch_path.clone(),
+                st.settings.theme == "light",
             )
         };
         self.archive_watcher.enabled = arch_en;
@@ -1534,6 +1537,7 @@ impl OverlayApp {
         self.sync_hotkeys();
         self.clamp_position();
         let (ax, ay) = self.bubble_anchor();
+        self.bubble.set_light_theme(is_light, ax, ay);
         self.bubble.set_sticky_note(&sticky, ax, ay);
         if !dock_active && self.shared.lock().unwrap().pinned_hwnd.is_none() {
             self.state_machine.set_sitting(false);
@@ -1674,7 +1678,7 @@ impl OverlayApp {
 
             // Подменю: Утилиты Windows
             if let Ok(sub_tools) = CreatePopupMenu() {
-                let _ = AppendMenuW(sub_tools, MF_STRING, CMD_TOOL_CALC as usize, PCWSTR(to_wide("🧮 Калькулятор").as_ptr()));
+                let _ = AppendMenuW(sub_tools, MF_STRING, CMD_TOOL_CALC as usize, PCWSTR(to_wide("🧮 Калькулятор маскота").as_ptr()));
                 let _ = AppendMenuW(sub_tools, MF_STRING, CMD_TOOL_NOTEPAD as usize, PCWSTR(to_wide("📝 Блокнот").as_ptr()));
                 let _ = AppendMenuW(sub_tools, MF_STRING, CMD_TOOL_TASKMGR as usize, PCWSTR(to_wide("📊 Диспетчер задач").as_ptr()));
                 let _ = AppendMenuW(sub_tools, MF_STRING, CMD_TOOL_TRASH as usize, PCWSTR(to_wide("🗑 Корзина Windows").as_ptr()));
@@ -1747,9 +1751,7 @@ impl OverlayApp {
                 self.bubble.set_sticky_note(text, ax, ay);
             }
             CMD_NOTE_EDIT_HUB => self.open_hub(3),
-            CMD_TOOL_CALC => {
-                let _ = open_shell_command("calc.exe", None);
-            }
+            CMD_TOOL_CALC => self.open_hub(5),
             CMD_TOOL_NOTEPAD => {
                 let _ = open_shell_command("notepad.exe", None);
             }

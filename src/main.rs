@@ -3,6 +3,7 @@
 mod archive_watcher;
 mod assets;
 mod bubble;
+mod calculator;
 mod cleaner;
 mod config;
 mod hotkeys;
@@ -398,5 +399,19 @@ mod tests {
 
         let _ = fs::remove_dir_all(&dir);
         let _ = fs::remove_dir_all(&out_base);
+    }
+
+    #[test]
+    fn test_calculator_math_and_russian_comma() {
+        use crate::calculator::{evaluate_expression, format_number};
+
+        assert_eq!(format_number(evaluate_expression("2 + 2 * 2").unwrap()), "6");
+        assert_eq!(format_number(evaluate_expression("(2,5 + 1,5) × 3").unwrap()), "12");
+        assert_eq!(format_number(evaluate_expression("sqrt(144) + 2^5").unwrap()), "44");
+        assert_eq!(format_number(evaluate_expression("200 * 15%").unwrap()), "30");
+        assert_eq!(format_number(evaluate_expression("10 % 3").unwrap()), "1");
+        assert!(evaluate_expression("5 / 0").is_err());
+        assert!(evaluate_expression("sqrt(-4)").is_err());
+        assert!(evaluate_expression("").is_err());
     }
 }

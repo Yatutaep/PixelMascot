@@ -149,6 +149,10 @@ pub fn icon_ico_bytes() -> &'static [u8] {
     include_bytes!("../assets/mascot.ico")
 }
 
+pub fn ui_font_bytes() -> &'static [u8] {
+    include_bytes!("../assets/fonts/Nunito-Regular.ttf")
+}
+
 pub struct AssetBank {
     sheets: HashMap<(SkinId, MascotState), Vec<RawFrame>>,
     #[allow(dead_code)]

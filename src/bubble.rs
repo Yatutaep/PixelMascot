@@ -1,15 +1,17 @@
 //! Нативная прозрачная табличка-баббл (SpeechBubble / Sticky Note) на Win32 UpdateLayeredWindow.
 
+use crate::assets::ui_font_bytes;
 use std::ffi::c_void;
 use std::time::{Duration, Instant};
 use windows::core::w;
 use windows::Win32::Foundation::{COLORREF, HINSTANCE, HWND, POINT, RECT, SIZE};
 use windows::Win32::Graphics::Gdi::{
-    CreateCompatibleDC, CreateDIBSection, CreateFontW, DeleteDC, DeleteObject, DrawTextW,
-    GetDC, ReleaseDC, SelectObject, SetBkMode, SetTextColor, BITMAPINFO, BITMAPINFOHEADER,
-    BI_RGB, CLEARTYPE_QUALITY, CLIP_DEFAULT_PRECIS, DEFAULT_CHARSET, DEFAULT_PITCH, DIB_RGB_COLORS,
-    DT_CALCRECT, DT_CENTER, DT_WORDBREAK, FF_SWISS, FW_SEMIBOLD, HBITMAP, HFONT, OUT_DEFAULT_PRECIS,
-    TRANSPARENT, AC_SRC_ALPHA, AC_SRC_OVER, BLENDFUNCTION,
+    AddFontMemResourceEx, CreateCompatibleDC, CreateDIBSection, CreateFontW, DeleteDC,
+    DeleteObject, DrawTextW, GetDC, ReleaseDC, SelectObject, SetBkMode, SetTextColor,
+    AC_SRC_ALPHA, AC_SRC_OVER, BITMAPINFO, BITMAPINFOHEADER, BI_RGB, BLENDFUNCTION,
+    CLEARTYPE_QUALITY, CLIP_DEFAULT_PRECIS, DEFAULT_CHARSET, DEFAULT_PITCH, DIB_RGB_COLORS,
+    DT_CALCRECT, DT_CENTER, DT_WORDBREAK, FF_SWISS, FW_SEMIBOLD, HBITMAP, HFONT,
+    OUT_DEFAULT_PRECIS, TRANSPARENT,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, RegisterClassW, ShowWindow, UpdateLayeredWindow,
@@ -21,6 +23,7 @@ pub struct SpeechBubble {
     hwnd: HWND,
     font: HFONT,
     visible: bool,
+    pub light_theme: bool,
     pub sticky_text: String,
     current_text: String,
     hide_at: Option<Instant>,
@@ -69,9 +72,25 @@ impl SpeechBubble {
             .unwrap_or_default()
         };
 
+        let font_data = ui_font_bytes();
+        let mut loaded_count = 0u32;
+        let font_handle = unsafe {
+            AddFontMemResourceEx(
+                font_data.as_ptr() as *const c_void,
+                font_data.len() as u32,
+                None,
+                &mut loaded_count,
+            )
+        };
+        let font_face = if !font_handle.0.is_null() && loaded_count > 0 {
+            w!("Nunito")
+        } else {
+            w!("Segoe UI")
+        };
+
         let font = unsafe {
             CreateFontW(
-                -14,
+                -15,
                 0,
                 0,
                 0,
@@ -84,7 +103,7 @@ impl SpeechBubble {
                 CLIP_DEFAULT_PRECIS.0 as u32,
                 CLEARTYPE_QUALITY.0 as u32,
                 (DEFAULT_PITCH.0 | FF_SWISS.0) as u32,
-                w!("Segoe UI"),
+                font_face,
             )
         };
 
@@ -92,6 +111,7 @@ impl SpeechBubble {
             hwnd,
             font,
             visible: false,
+            light_theme: false,
             sticky_text: String::new(),
             current_text: String::new(),
             hide_at: None,
@@ -103,6 +123,16 @@ impl SpeechBubble {
     #[allow(dead_code)]
     pub fn is_visible(&self) -> bool {
         self.visible
+    }
+
+    pub fn set_light_theme(&mut self, light: bool, anchor_x: i32, anchor_y: i32) {
+        if self.light_theme != light {
+            self.light_theme = light;
+            if self.visible && !self.current_text.is_empty() {
+                let txt = self.current_text.clone();
+                self.render_and_show(&txt, anchor_x, anchor_y);
+            }
+        }
     }
 
     pub fn hide(&mut self) {
@@ -272,16 +302,28 @@ impl SpeechBubble {
 
                     if dist_edge >= 0.0 {
                         if dist_edge < 2.2 {
-                            // Терракотовая рамка #F26C42
-                            pixels[off] = 66;
-                            pixels[off + 1] = 108;
-                            pixels[off + 2] = 242;
+                            // Терракотовая рамка
+                            if self.light_theme {
+                                pixels[off] = 48;
+                                pixels[off + 1] = 90;
+                                pixels[off + 2] = 229;
+                            } else {
+                                pixels[off] = 66;
+                                pixels[off + 1] = 108;
+                                pixels[off + 2] = 242;
+                            }
+                            pixels[off + 3] = 255;
+                        } else if self.light_theme {
+                            // Светлая тема: чистый белый #FFFFFF
+                            pixels[off] = 255;
+                            pixels[off + 1] = 255;
+                            pixels[off + 2] = 255;
                             pixels[off + 3] = 255;
                         } else {
-                            // Темно-теплый фон #211D2C (непрозрачный для четкого GDI DrawTextW)
-                            pixels[off] = 44;
-                            pixels[off + 1] = 29;
-                            pixels[off + 2] = 33;
+                            // Темная тема: глубокий графит #1B1726
+                            pixels[off] = 38;
+                            pixels[off + 1] = 23;
+                            pixels[off + 2] = 27;
                             pixels[off + 3] = 255;
                         }
                     }
@@ -290,7 +332,12 @@ impl SpeechBubble {
 
             // Рисуем текст поверх непрозрачного фона
             SetBkMode(mem_dc, TRANSPARENT);
-            SetTextColor(mem_dc, COLORREF(0x00E0F4FF)); // #FFF4E0 в формате 0x00BBGGRR
+            let txt_col = if self.light_theme {
+                COLORREF(0x00241A1E) // #1E1A24 темный текст на белом
+            } else {
+                COLORREF(0x00E0F4FF) // #FFF4E0 светлый текст на темном
+            };
+            SetTextColor(mem_dc, txt_col);
             let mut text_rc = RECT {
                 left: 10,
                 top: 7,

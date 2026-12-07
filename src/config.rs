@@ -73,6 +73,7 @@ impl Scenario {
 pub struct Settings {
     pub config_version: u32,
     pub skin: String,
+    pub theme: String, // dark | light
     pub random_skin_on_open: bool,
     pub scale: f32,
     pub opacity: f32,
@@ -116,6 +117,7 @@ impl Default for Settings {
         Self {
             config_version: 4,
             skin: "chef".to_string(),
+            theme: "dark".to_string(),
             random_skin_on_open: true,
             scale: 0.62,
             opacity: 1.0,
