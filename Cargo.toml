@@ -1,0 +1,46 @@
+[package]
+name = "pixel_mascot"
+version = "1.0.0"
+edition = "2021"
+description = "Нативный пиксельный настольный маскот-оверлей для Windows на Rust"
+
+[[bin]]
+name = "PixelMascot"
+path = "src/main.rs"
+
+[dependencies]
+eframe = { version = "0.29", default-features = true }
+winit = "0.30"
+image = { version = "0.25", default-features = false, features = ["png", "ico"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sysinfo = "0.32"
+rand = "0.8"
+trash = "5"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+rfd = "0.15"
+chrono = "0.4"
+
+[dependencies.windows]
+version = "0.58"
+features = [
+    "Win32_Foundation",
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Threading",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_HiDpi",
+    "Win32_Graphics_Gdi",
+    "Win32_Graphics_Dwm",
+]
+
+[build-dependencies]
+winres = "0.1"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
